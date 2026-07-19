@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사건 파일: 경우의 수로 판단하는 AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EDE6D6;
+    --paper-2:#E4DAC2;
+    --card:#F6F1E4;
+    --ink:#221D17;
+    --ink-soft:#544C3E;
+    --pencil:#8C8271;
+    --stamp-red:#B23A2E;
+    --evidence-teal:#2C6E68;
+    --highlight:#E8C468;
+    --line:#C9BE9F;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 10% 0%, rgba(0,0,0,0.03), transparent 40%),
+      radial-gradient(ellipse at 90% 90%, rgba(0,0,0,0.04), transparent 45%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans KR', sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:28px 20px 80px;}
+
+  /* header */
+  .case-tag{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
+    color:var(--ink-soft);border:1px solid var(--line);
+    padding:4px 10px;border-radius:2px;background:var(--card);
+  }
+  .case-tag::before{content:"●";color:var(--stamp-red);font-size:9px;}
+  h1{
+    font-family:'Black Han Sans', sans-serif;
+    font-weight:400;
+    font-size:clamp(30px,6vw,48px);
+    margin:14px 0 6px;
+    letter-spacing:.01em;
+    line-height:1.15;
+    color:var(--ink);
+  }
+  .subtitle{color:var(--ink-soft);max-width:60ch;font-size:15px;margin:0 0 22px;}
+  .divider{
+    height:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 8px, transparent 8px 14px);
+    opacity:.35;margin:20px 0 26px;
+  }
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;margin-bottom:-1px;position:relative;z-index:2;flex-wrap:wrap;}
+  .tab-btn{
+    font-family:'Noto Sans KR',sans-serif;font-weight:700;font-size:14px;
+    background:var(--paper-2);color:var(--ink-soft);
+    border:1px solid var(--line);border-bottom:none;
+    padding:12px 18px 14px;border-radius:8px 8px 0 0;cursor:pointer;
+    transform:translateY(4px);
+    transition:transform .15s ease, background .15s ease, color .15s ease;
+  }
+  .tab-btn .num{font-family:'IBM Plex Mono',monospace;color:var(--stamp-red);margin-right:6px;}
+  .tab-btn.active{
+    background:var(--card);color:var(--ink);transform:translateY(0);
+    box-shadow:0 -2px 0 rgba(0,0,0,0.03);
+  }
+  .tab-btn:not(.active):hover{transform:translateY(1px);}
+
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:0 10px 10px 10px;
+    padding:26px 24px 30px;
+    position:relative;
+  }
+  .panel::before{
+    content:"";position:absolute;top:14px;right:16px;width:46px;height:46px;
+    border:2px solid var(--stamp-red);border-radius:50%;opacity:.18;
+    transform:rotate(-12deg);
+  }
+  .hidden{display:none;}
+
+  h2.section-title{
+    font-family:'Black Han Sans', sans-serif;font-weight:400;
+    font-size:22px;margin:0 0 6px;color:var(--ink);
+  }
+  .lede{color:var(--ink-soft);font-size:14.5px;margin:0 0 22px;max-width:65ch;}
+
+  .field{margin-bottom:18px;}
+  .field label{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:6px;
+  }
+  .field label .val{
+    font-family:'IBM Plex Mono',monospace;font-weight:500;color:var(--evidence-teal);
+    background:rgba(44,110,104,0.08);padding:1px 8px;border-radius:4px;
+  }
+  input[type=range]{
+    -webkit-appearance:none;width:100%;height:6px;border-radius:4px;
+    background:linear-gradient(90deg,var(--evidence-teal) var(--fill,50%), var(--line) var(--fill,50%));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--card);border:3px solid var(--stamp-red);cursor:pointer;margin-top:-1px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:16px;height:16px;border-radius:50%;background:var(--card);border:3px solid var(--stamp-red);cursor:pointer;
+  }
+
+  .btn{
+    font-family:'Noto Sans KR',sans-serif;font-weight:700;font-size:14.5px;
+    background:var(--ink);color:var(--paper);border:none;
+    padding:12px 20px;border-radius:6px;cursor:pointer;
+    transition:transform .1s ease, background .15s ease;
+  }
+  .btn:hover{background:#3a3226;}
+  .btn:active{transform:scale(0.98);}
+  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink);}
+
+  /* funnel */
+  .funnel{margin:24px 0 18px;display:flex;flex-direction:column;gap:10px;}
+  .funnel-row{display:flex;align-items:center;gap:12px;}
+  .funnel-label{
+    width:150px;flex:0 0 auto;font-size:12.5px;color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .funnel-track{flex:1;background:var(--paper-2);border-radius:6px;height:26px;overflow:hidden;border:1px solid var(--line);}
+  .funnel-fill{
+    height:100%;background:linear-gradient(90deg,var(--evidence-teal), #4a9a92);
+    width:0%;border-radius:6px;transition:width .7s cubic-bezier(.2,.8,.2,1);
+    display:flex;align-items:center;justify-content:flex-end;padding-right:8px;
+  }
+  .funnel-fill span{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#fff;font-weight:600;}
+
+  .readout{
+    font-family:'IBM Plex Mono',monospace;background:var(--ink);color:var(--highlight);
+    padding:16px 18px;border-radius:8px;font-size:13px;line-height:1.9;margin-top:18px;
+    overflow-x:auto;white-space:pre;
+  }
+  .readout .result{color:#fff;font-weight:600;}
+
+  .note{
+    margin-top:16px;font-size:13px;color:var(--ink-soft);
+    border-left:3px solid var(--highlight);padding:8px 14px;background:rgba(232,196,104,0.15);
+    border-radius:0 6px 6px 0;
+  }
+
+  /* biometric tab */
+  .bio-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0;}
+  @media (max-width:600px){.bio-grid{grid-template-columns:1fr;}}
+  .bio-card{background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center;}
+  .bio-card h3{
+    font-size:12px;font-family:'IBM Plex Mono',monospace;letter-spacing:.08em;
+    color:var(--ink-soft);margin:0 0 10px;text-transform:uppercase;
+  }
+  svg.print{width:100%;max-width:220px;height:auto;}
+  .print-ring{fill:none;stroke:var(--ink-soft);stroke-width:1.4;opacity:.55;}
+  .dot{
+    fill:var(--line);stroke:var(--ink-soft);stroke-width:1;
+    transition:fill .15s ease, stroke .15s ease;
+  }
+  .dot.ref{fill:var(--stamp-red);stroke:var(--stamp-red);}
+  .dot.scan{cursor:pointer;}
+  .dot.scan:hover{fill:var(--highlight);}
+  .dot.scan.matched{fill:var(--evidence-teal);stroke:var(--evidence-teal);}
+
+  .score-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:20px 0;}
+  .score-chip{
+    font-family:'IBM Plex Mono',monospace;background:var(--paper-2);border:1px solid var(--line);
+    padding:10px 16px;border-radius:8px;font-size:13px;
+  }
+  .score-chip b{display:block;font-size:20px;color:var(--evidence-teal);margin-top:2px;}
+
+  .stamp-zone{position:relative;min-height:120px;display:flex;align-items:center;justify-content:center;margin-top:10px;}
+  .stamp{
+    font-family:'Black Han Sans', sans-serif;font-size:34px;padding:10px 26px;
+    border:5px solid currentColor;border-radius:10px;transform:rotate(-8deg) scale(0);
+    letter-spacing:.06em;opacity:0;
+  }
+  .stamp.show{animation:stampIn .4s cubic-bezier(.2,1.4,.4,1) forwards;}
+  .stamp.match{color:var(--evidence-teal);}
+  .stamp.nomatch{color:var(--stamp-red);}
+  @keyframes stampIn{
+    0%{transform:rotate(-8deg) scale(2.2);opacity:0;}
+    60%{transform:rotate(-8deg) scale(0.92);opacity:1;}
+    100%{transform:rotate(-8deg) scale(1);opacity:1;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .stamp.show{animation:none;opacity:1;transform:rotate(-8deg) scale(1);}
+    .funnel-fill{transition:none;}
+  }
+
+  .formula-box{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;background:var(--paper-2);
+    border:1px dashed var(--pencil);border-radius:8px;padding:12px 16px;margin-top:14px;color:var(--ink-soft);
+  }
+
+  /* case notes checklist */
+  .notes{
+    margin-top:34px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:22px 24px;position:relative;
+  }
+  .notes h2.section-title{margin-bottom:4px;}
+  .checklist{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;}
+  .checklist li{
+    display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--ink-soft);
+    cursor:pointer;padding:8px 10px;border-radius:6px;transition:background .15s ease;
+  }
+  .checklist li:hover{background:var(--paper-2);}
+  .checklist li .box{
+    flex:0 0 auto;width:16px;height:16px;border:1.5px solid var(--ink-soft);border-radius:3px;margin-top:2px;
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--card);
+  }
+  .checklist li.done{color:var(--ink);text-decoration:line-through;opacity:.6;}
+  .checklist li.done .box{background:var(--evidence-teal);border-color:var(--evidence-teal);color:#fff;}
+
+  footer{margin-top:30px;text-align:center;font-size:11.5px;color:var(--pencil);font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="case-tag">CASE FILE · 확률과 통계 후속활동</span>
+  <h1>경우의 수로 판단하는 AI</h1>
+  <p class="subtitle">SNS 추천 알고리즘은 어떻게 몇 명으로 후보를 좁힐까? 지문·홍채 판독은 어떻게 "일치"를 판정할까?
+  두 가지를 직접 조작하며 그 안에 숨은 경우의 수·확률 계산을 추적해본다.</p>
+  <div class="divider"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="sns"><span class="num">01</span>SNS 추천 알고리즘</button>
+    <button class="tab-btn" data-tab="bio"><span class="num">02</span>생체인식 판독</button>
+  </div>
+
+  <!-- TAB 01 : SNS -->
+  <div class="panel" id="panel-sns">
+    <h2 class="section-title">추천 후보 좁히기 시뮬레이터</h2>
+    <p class="lede">추천 알고리즘은 전체 계정을 한 번에 비교하지 않는다. 몇 단계의 확률적인 필터를 순서대로 통과시켜 후보를 줄인다.
+    이건 경우의 수의 <b>곱의 법칙</b> — 각 단계가 독립적으로 일어날 때 전체 경우의 수는 각 단계 경우의 수를 모두 곱한 것과 같다 — 과 같은 구조다.</p>
+
+    <div class="field">
+      <label>전체 계정 수 <span class="val" id="v-total">500,000명</span></label>
+      <input type="range" id="s-total" min="10000" max="2000000" step="10000" value="500000">
+    </div>
+    <div class="field">
+      <label>1단계 · 관심사 일치 확률 <span class="val" id="v-p1">25%</span></label>
+      <input type="range" id="s-p1" min="1" max="60" value="25">
+    </div>
+    <div class="field">
+      <label>2단계 · 팔로워 구간(공통 팔로워 수) 일치 확률 <span class="val" id="v-p2">10%</span></label>
+      <input type="range" id="s-p2" min="1" max="50" value="10">
+    </div>
+    <div class="field">
+      <label>3단계 · 활동 패턴(접속 시간·반응) 일치 확률 <span class="val" id="v-p3">15%</span></label>
+      <input type="range" id="s-p3" min="1" max="50" value="15">
+    </div>
+
+    <button class="btn" id="run-sns">필터링 실행</button>
+
+    <div class="funnel" id="funnel">
+      <div class="funnel-row"><span class="funnel-label">전체 계정</span>
+        <div class="funnel-track"><div class="funnel-fill" id="f0" style="width:100%"><span id="f0-n"></span></div></div>
+      </div>
+      <div class="funnel-row"><span class="funnel-label">관심사 필터 후</span>
+        <div class="funnel-track"><div class="funnel-fill" id="f1"><span id="f1-n"></span></div></div>
+      </div>
+      <div class="funnel-row"><span class="funnel-label">팔로워 구간 필터 후</span>
+        <div class="funnel-track"><div class="funnel-fill" id="f2"><span id="f2-n"></span></div></div>
+      </div>
+      <div class="funnel-row"><span class="funnel-label">활동 패턴 필터 후</span>
+        <div class="funnel-track"><div class="funnel-fill" id="f3"><span id="f3-n"></span></div></div>
+      </div>
+    </div>
+
+    <div class="readout" id="sns-readout">필터링 실행 버튼을 누르면 계산 과정이 여기 표시된다.</div>
+    <p class="note">실제 알고리즘의 확률 값은 공개되어 있지 않다. 여기서는 <b>이론적으로 추측한 값을 슬라이더로 직접 넣어보며</b>,
+    조사로 알아낸 실제 사례와 비교·피드백하는 용도로 쓰면 된다.</p>
+  </div>
+
+  <!-- TAB 02 : BIOMETRIC -->
+  <div class="panel hidden" id="panel-bio">
+    <h2 class="section-title">지문 판독 시뮬레이터</h2>
+    <p class="lede">지문·홍채 인식 AI는 전체 무늬를 통째로 비교하지 않는다. <b>특징점(minutiae)</b> 몇 개의 위치·형태가 일치하는지를 세어
+    확률로 "같은 사람"인지 판정한다. 왼쪽은 등록된 원본, 오른쪽 붉은 점 위치를 클릭해 특징점을 찾아 대조해보자.</p>
+
+    <div class="bio-grid">
+      <div class="bio-card">
+        <h3>등록 원본 · REFERENCE</h3>
+        <svg class="print" viewBox="0 0 200 200" id="svg-ref"></svg>
+      </div>
+      <div class="bio-card">
+        <h3>스캔 대조 · SCAN (클릭해서 판독)</h3>
+        <svg class="print" viewBox="0 0 200 200" id="svg-scan"></svg>
+      </div>
+    </div>
+
+    <div class="score-row">
+      <div class="score-chip">일치 특징점<b id="bio-k">0 / 10</b></div>
+      <div class="score-chip">판독 정확도<b id="bio-pct">0%</b></div>
+      <div class="score-chip">가능한 조합 수 C(10,k)<b id="bio-combo">1</b></div>
+    </div>
+
+    <div class="field" style="max-width:360px;">
+      <label>판정 기준(임계값) <span class="val" id="v-thresh">70%</span></label>
+      <input type="range" id="s-thresh" min="30" max="95" step="5" value="70">
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn" id="verdict-btn">판독 완료 · 판정하기</button>
+      <button class="btn ghost" id="reset-btn">다시 스캔</button>
+    </div>
+
+    <div class="stamp-zone"><div class="stamp" id="stamp">일치</div></div>
+
+    <div class="formula-box">
+      조합 공식(경우의 수): C(n, r) = n! / ( r! × (n−r)! )<br>
+      → 특징점 10개 중 k개가 일치하는 경우의 수를 조합으로 계산할 수 있다.<br>
+      실제 지문 인식 AI는 이 조합·확률 계산을 바탕으로 오인식률(FAR)·거부율(FRR)을 관리한다.
+    </div>
+  </div>
+
+  <footer>CASE FILE — 경우의 수 판독 연구소 · 이 시뮬레이터는 학습용 모형이며 실제 알고리즘 값과 다를 수 있음</footer>
+</div>
+
+<script>
+// ---------- tabs ----------
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const t=btn.dataset.tab;
+    document.getElementById('panel-sns').classList.toggle('hidden', t!=='sns');
+    document.getElementById('panel-bio').classList.toggle('hidden', t!=='bio');
+  });
+});
+
+// ---------- slider fill + label helpers ----------
+function fmt(n){return n.toLocaleString('ko-KR');}
+function bindRange(id, labelId, suffix, fillTarget){
+  const el=document.getElementById(id);
+  const label=document.getElementById(labelId);
+  function upd(){
+    const min=+el.min, max=+el.max, val=+el.value;
+    const pct=(val-min)/(max-min)*100;
+    el.style.setProperty('--fill', pct+'%');
+    label.textContent = (fillTarget==='count'? fmt(val)+'명' : val+suffix);
+  }
+  el.addEventListener('input',upd);
+  upd();
+}
+bindRange('s-total','v-total','','count');
+bindRange('s-p1','v-p1','%');
+bindRange('s-p2','v-p2','%');
+bindRange('s-p3','v-p3','%');
+bindRange('s-thresh','v-thresh','%');
+
+// ---------- SNS funnel ----------
+function runSNS(){
+  const total=+document.getElementById('s-total').value;
+  const p1=+document.getElementById('s-p1').value/100;
+  const p2=+document.getElementById('s-p2').value/100;
+  const p3=+document.getElementById('s-p3').value/100;
+
+  const n1=Math.round(total*p1);
+  const n2=Math.round(n1*p2);
+  const n3=Math.round(n2*p3);
+
+  const stages=[
+    {id:'f0',n:total,max:total},
+    {id:'f1',n:n1,max:total},
+    {id:'f2',n:n2,max:total},
+    {id:'f3',n:n3,max:total},
+  ];
+  stages.forEach(s=>{
+    const fill=document.getElementById(s.id);
+    const label=document.getElementById(s.id+'-n');
+    const pct=Math.max((s.n/s.max*100), 1.2);
+    fill.style.width=pct+'%';
+    label.textContent=fmt(s.n)+'명';
+  });
+
+  document.getElementById('sns-readout').innerHTML =
+`전체 계정          ${fmt(total)} 명
+× 관심사 일치 확률   ${(p1*100).toFixed(0)}%   →  ${fmt(n1)} 명
+× 팔로워 구간 일치   ${(p2*100).toFixed(0)}%   →  ${fmt(n2)} 명
+× 활동 패턴 일치     ${(p3*100).toFixed(0)}%   →  <span class="result">${fmt(n3)} 명 (최종 추천 후보)</span>
+
+곱의 법칙:  ${fmt(total)} × ${p1} × ${p2} × ${p3} ≈ ${fmt(n3)}`;
+}
+document.getElementById('run-sns').addEventListener('click', runSNS);
+runSNS();
+
+// ---------- fingerprint SVG ----------
+const points = [
+  [70,55],[130,50],[100,75],[60,100],[140,105],
+  [100,130],[75,155],[125,150],[100,100],[150,70]
+];
+
+function ringsSVG(){
+  let s='';
+  for(let r=14;r<=95;r+=8){
+    const wobble = (r%16===6)?4:0;
+    s+=`<ellipse class="print-ring" cx="100" cy="100" rx="${r+wobble}" ry="${r*0.85}" />`;
+  }
+  return s;
+}
+function dotsSVG(cls, interactive){
+  return points.map((p,i)=>
+    `<circle class="dot ${cls}" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="5" ${interactive?'style="cursor:pointer"':''}/>`
+  ).join('');
+}
+document.getElementById('svg-ref').innerHTML = ringsSVG() + dotsSVG('ref', false);
+document.getElementById('svg-scan').innerHTML = ringsSVG() + dotsSVG('scan', true);
+
+let matched = new Set();
+function factorial(n){return n<=1?1:n*factorial(n-1);}
+function combo(n,r){ if(r<0||r>n) return 0; return Math.round(factorial(n)/(factorial(r)*factorial(n-r))); }
+
+function updateBioScore(){
+  const k = matched.size;
+  document.getElementById('bio-k').textContent = k+' / 10';
+  const pct = Math.round(k/10*100);
+  document.getElementById('bio-pct').textContent = pct+'%';
+  document.getElementById('bio-combo').textContent = fmt(combo(10,k));
+}
+
+document.querySelectorAll('#svg-scan .dot.scan').forEach(dot=>{
+  dot.addEventListener('click', ()=>{
+    const i = dot.dataset.i;
+    if(matched.has(i)){ matched.delete(i); dot.classList.remove('matched'); }
+    else { matched.add(i); dot.classList.add('matched'); }
+    updateBioScore();
+  });
+});
+updateBioScore();
+
+document.getElementById('reset-btn').addEventListener('click', ()=>{
+  matched.clear();
+  document.querySelectorAll('#svg-scan .dot.scan').forEach(d=>d.classList.remove('matched'));
+  updateBioScore();
+  const stamp=document.getElementById('stamp');
+  stamp.classList.remove('show','match','nomatch');
+});
+
+document.getElementById('verdict-btn').addEventListener('click', ()=>{
+  const pct = matched.size/10*100;
+  const thresh = +document.getElementById('s-thresh').value;
+  const stamp = document.getElementById('stamp');
+  stamp.classList.remove('show','match','nomatch');
+  void stamp.offsetWidth; // restart animation
+  if(pct>=thresh){
+    stamp.textContent='일치 · MATCH';
+    stamp.classList.add('match');
+  } else {
+    stamp.textContent='불일치 · NO MATCH';
+    stamp.classList.add('nomatch');
+  }
+  stamp.classList.add('show');
+});
+</script>
+</body>
+</html>
